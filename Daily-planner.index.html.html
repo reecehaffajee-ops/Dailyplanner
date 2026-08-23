@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daybook — daily planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #F3F1EB; color: #22221F; font-family: 'Inter', sans-serif; }
+  button { cursor: pointer; font-family: 'Inter', sans-serif; transition: all .15s ease; }
+  button:active { transform: scale(0.97); }
+  input, select, textarea { font-family: 'Inter', sans-serif; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #D8D4C8; border-radius: 8px; }
+
+  .header {
+    background: linear-gradient(135deg, #2B2F63 0%, #4A4F8C 45%, #B5622E 100%);
+    padding: 28px 24px 22px; color: #F3F1EB;
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+  .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin-bottom: 6px; font-family: 'IBM Plex Mono', monospace; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 500; font-size: 32px; margin: 0; line-height: 1.1; }
+  .nav-controls { display: flex; gap: 8px; align-items: center; }
+  .nav-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #F3F1EB; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .today-btn { width: auto; padding: 0 14px; font-size: 13px; }
+  .today-btn:disabled { opacity: .5; cursor: default; }
+  .stats-row { display: flex; gap: 24px; margin-top: 22px; flex-wrap: wrap; }
+  .stat-label { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; margin-bottom: 3px; }
+  .stat-value { font-size: 16px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; }
+  .stat-value.wide { font-family: 'Fraunces', serif; }
+
+  .action-bar { display: flex; gap: 10px; padding: 16px 24px 0; }
+  .btn-primary { display: flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: none; background: #2B2F63; color: #F3F1EB; font-size: 13.5px; font-weight: 500; }
+  .btn-secondary { display: flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: 1px solid #D8D4C8; background: #FBFAF6; color: #3A3830; font-size: 13.5px; font-weight: 500; }
+
+  .timeline-wrap { padding: 20px 24px 40px; max-height: 640px; overflow-y: auto; }
+  .timeline-outer { position: relative; display: flex; }
+  .hour-labels { width: 56px; flex-shrink: 0; position: relative; }
+  .hour-label { position: absolute; right: 10px; font-size: 11px; color: #9A9585; font-family: 'IBM Plex Mono', monospace; }
+  .track {
+    position: relative; flex: 1;
+    background: linear-gradient(180deg, #E8ECF7 0%, #F5EDE0 32%, #FBE7D4 50%, #F3D9CE 66%, #DCD3E6 82%, #C7CBE8 100%);
+    border-radius: 10px; overflow: hidden; border: 1px solid #E2DECF;
+  }
+  .hour-line { position: absolute; left: 0; right: 0; border-top: 1px solid rgba(255,255,255,.35); }
+  .now-line { position: absolute; left: 0; right: 0; height: 2px; background: #D8432E; z-index: 5; }
+  .now-dot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #D8432E; }
+  .empty-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; color: #7A7666; font-size: 13px; width: 220px; }
+
+  .task-block { position: absolute; left: 10px; right: 10px; background: #FFFFFF; border-radius: 6px; padding: 6px 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .task-title { font-size: 13.5px; font-weight: 500; color: #22221F; overflow: hidden; text-overflow: ellipsis; }
+  .task-time { font-size: 11px; color: #8A8778; font-family: 'IBM Plex Mono', monospace; margin-top: 2px; }
+  .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .icon-btn { width: 24px; height: 24px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(30,28,22,.35); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal-box { background: #FBFAF6; border-radius: 14px; padding: 22px 24px 24px; width: 100%; max-width: 380px; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-head h2 { font-family: 'Fraunces', serif; font-size: 19px; font-weight: 500; margin: 0; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: #6E6A5C; margin-bottom: 5px; font-weight: 500; }
+  .field-row { display: flex; gap: 10px; }
+  .field-row .field { flex: 1; }
+  .input { width: 100%; height: 36px; border-radius: 7px; border: 1px solid #D8D4C8; padding: 0 10px; font-size: 13.5px; background: #fff; outline: none; }
+  textarea.input { height: auto; padding: 8px 10px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.6; }
+  .error-text { color: #B23A2E; font-size: 12.5px; margin-top: 6px; }
+  .modal-btns { display: flex; gap: 8px; margin-top: 18px; }
+  .modal-btns button { flex: 1; justify-content: center; }
+  .helper-text { font-size: 13px; color: #6E6A5C; margin-top: -4px; margin-bottom: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="eyebrow">Daybook</div>
+      <h1 id="dateLabel"></h1>
+    </div>
+    <div class="nav-controls">
+      <button class="nav-btn" id="prevDay">&#8592;</button>
+      <button class="nav-btn today-btn" id="todayBtn">Today</button>
+      <button class="nav-btn" id="nextDay">&#8594;</button>
+    </div>
+  </div>
+  <div class="stats-row">
+    <div>
+      <div class="stat-label">Scheduled</div>
+      <div class="stat-value" id="statScheduled">0h</div>
+    </div>
+    <div>
+      <div class="stat-label">Free time</div>
+      <div class="stat-value" id="statFree">0h</div>
+    </div>
+    <div style="min-width:140px;">
+      <div class="stat-label">Next up</div>
+      <div class="stat-value wide" id="statNext">Nothing planned</div>
+    </div>
+  </div>
+</div>
+
+<div class="action-bar">
+  <button class="btn-primary" id="openAdd">+ Add event</button>
+  <button class="btn-secondary" id="openAutoPlan">&#10022; Build my plan</button>
+</div>
+
+<div class="timeline-wrap">
+  <div class="timeline-outer">
+    <div class="hour-labels" id="hourLabels"></div>
+    <div class="track" id="track"></div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+const DAY_START = 6 * 60;
+const DAY_END = 24 * 60;
+const PX_PER_MIN = 1.15;
+const TIMELINE_HEIGHT = (DAY_END - DAY_START) * PX_PER_MIN;
+const CATEGORIES = {
+  work: { label: "Work", color: "#3B4A8C" },
+  personal: { label: "Personal", color: "#B5622E" },
+  health: { label: "Health", color: "#4A7A5C" },
+  admin: { label: "Admin", color: "#7A6A8C" },
+};
+
+let currentDate = new Date();
+let tasks = [];
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+function toISODate(d) { return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+function formatDateLabel(d) { return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); }
+function minutesToLabel(mins) {
+  const h = Math.floor(mins/60), m = mins%60;
+  const period = h >= 12 ? "pm" : "am";
+  let h12 = h % 12; if (h12 === 0) h12 = 12;
+  return m === 0 ? `${h12}${period}` : `${h12}:${pad2(m)}${period}`;
+}
+function parseTimeInput(str) {
+  if (!str) return null;
+  str = str.trim().toLowerCase();
+  const match = str.match(/^(\d{1,2}):?(\d{2})?\s*(am|pm)?$/);
+  if (!match) return null;
+  let [, h, m, period] = match;
+  h = parseInt(h,10); m = m ? parseInt(m,10) : 0;
+  if (period === "pm" && h !== 12) h += 12;
+  if (period === "am" && h === 12) h = 0;
+  if (!period && h < 6) h += 12;
+  if (h > 23 || m > 59) return null;
+  return h*60+m;
+}
+function parseDurationInput(str) {
+  if (!str) return null;
+  str = str.trim().toLowerCase();
+  let total = 0;
+  const hMatch = str.match(/(\d+(?:\.\d+)?)\s*h/);
+  const mMatch = str.match(/(\d+)\s*m/);
+  if (hMatch) total += parseFloat(hMatch[1]) * 60;
+  if (mMatch) total += parseInt(mMatch[1],10);
+  if (!hMatch && !mMatch) { const n = parseFloat(str); if (!isNaN(n)) total = n; }
+  return total > 0 ? Math.round(total) : null;
+}
+function uid() { return Math.random().toString(36).slice(2,10); }
+function nowMinutes() { const d = new Date(); return d.getHours()*60 + d.getMinutes(); }
+function isToday() { return toISODate(currentDate) === toISODate(new Date()); }
+
+function loadTasks() {
+  try {
+    const raw = localStorage.getItem(`schedule:${toISODate(currentDate)}`);
+    tasks = raw ? JSON.parse(raw) : [];
+  } catch (e) { tasks = []; }
+}
+function saveTasks() {
+  try { localStorage.setItem(`schedule:${toISODate(currentDate)}`, JSON.stringify(tasks)); } catch (e) {}
+}
+
+function addTask(t) { tasks.push({ id: uid(), done: false, category: "work", ...t }); saveTasks(); render(); }
+function updateTask(id, patch) { tasks = tasks.map(t => t.id === id ? { ...t, ...patch } : t); saveTasks(); render(); }
+function deleteTask(id) { tasks = tasks.filter(t => t.id !== id); saveTasks(); render(); }
+
+function autoSchedule(items) {
+  const startFloor = isToday() ? Math.max(nowMinutes(), DAY_START) : DAY_START;
+  const fixed = [...tasks].sort((a,b) => a.start - b.start);
+  let cursor = startFloor;
+  const newTasks = [];
+  for (const item of items) {
+    let placed = false;
+    while (!placed) {
+      const conflict = fixed.find(t => cursor < t.start + t.duration && cursor + item.duration > t.start);
+      if (!conflict) {
+        if (cursor + item.duration > DAY_END) break;
+        const nt = { id: uid(), title: item.title, start: cursor, duration: item.duration, done: false, category: item.category || "work" };
+        newTasks.push(nt); fixed.push(nt); fixed.sort((a,b) => a.start - b.start);
+        cursor += item.duration; placed = true;
+      } else { cursor = conflict.start + conflict.duration; }
+    }
+  }
+  tasks = [...tasks, ...newTasks]; saveTasks(); render();
+}
+
+function shiftDay(delta) { currentDate.setDate(currentDate.getDate() + delta); loadTasks(); render(); }
+
+function render() {
+  document.getElementById("dateLabel").textContent = formatDateLabel(currentDate);
+  document.getElementById("todayBtn").disabled = isToday();
+
+  const scheduled = tasks.reduce((s,t) => s + t.duration, 0);
+  const free = Math.max((DAY_END - DAY_START) - scheduled, 0);
+  const sorted = [...tasks].sort((a,b) => a.start - b.start);
+  const next = sorted.find(t => !t.done && (!isToday() || t.start + t.duration > nowMinutes()));
+  document.getElementById("statScheduled").textContent = (scheduled/60).toFixed(1) + "h";
+  document.getElementById("statFree").textContent = (free/60).toFixed(1) + "h";
+  document.getElementById("statNext").textContent = next ? next.title : "Nothing planned";
+
+  const hourLabels = document.getElementById("hourLabels");
+  hourLabels.style.height = TIMELINE_HEIGHT + "px";
+  hourLabels.innerHTML = "";
+  for (let m = DAY_START; m <= DAY_END; m += 60) {
+    const div = document.createElement("div");
+    div.className = "hour-label";
+    div.style.top = ((m - DAY_START) * PX_PER_MIN - 6) + "px";
+    div.textContent = minutesToLabel(m);
+    hourLabels.appendChild(div);
+  }
+
+  const track = document.getElementById("track");
+  track.style.height = TIMELINE_HEIGHT + "px";
+  track.innerHTML = "";
+
+  for (let m = 0; m < DAY_END - DAY_START; m += 60) {
+    const line = document.createElement("div");
+    line.className = "hour-line";
+    line.style.top = (m * PX_PER_MIN) + "px";
+    track.appendChild(line);
+  }
+
+  if (isToday()) {
+    const y = ((nowMinutes() - DAY_START) / (DAY_END - DAY_START)) * TIMELINE_HEIGHT;
+    if (y >= 0 && y <= TIMELINE_HEIGHT) {
+      const nowLine = document.createElement("div");
+      nowLine.className = "now-line";
+      nowLine.style.top = y + "px";
+      const dot = document.createElement("div");
+      dot.className = "now-dot";
+      nowLine.appendChild(dot);
+      track.appendChild(nowLine);
+    }
+  }
+
+  if (tasks.length === 0) {
+    const hint = document.createElement("div");
+    hint.className = "empty-hint";
+    hint.textContent = "No events yet — add one, or build your plan.";
+    track.appendChild(hint);
+  }
+
+  sorted.forEach(t => {
+    const cat = CATEGORIES[t.category] || CATEGORIES.work;
+    const top = (t.start - DAY_START) * PX_PER_MIN;
+    const height = Math.max(t.duration * PX_PER_MIN, 30);
+    const block = document.createElement("div");
+    block.className = "task-block";
+    block.style.top = top + "px";
+    block.style.height = (height - 3) + "px";
+    block.style.border = `1.5px solid ${cat.color}`;
+    block.style.borderLeft = `4px solid ${cat.color}`;
+    block.style.opacity = t.done ? "0.6" : "1";
+    block.style.background = t.done ? "rgba(255,255,255,0.55)" : "#FFFFFF";
+
+    const left = document.createElement("div");
+    left.style.minWidth = "0";
+    const titleEl = document.createElement("div");
+    titleEl.className = "task-title";
+    titleEl.style.textDecoration = t.done ? "line-through" : "none";
+    titleEl.style.whiteSpace = height > 44 ? "normal" : "nowrap";
+    titleEl.style.fontSize = height > 40 ? "13.5px" : "12.5px";
+    titleEl.textContent = t.title;
+    left.appendChild(titleEl);
+    if (height > 40) {
+      const timeEl = document.createElement("div");
+      timeEl.className = "task-time";
+      timeEl.textContent = `${minutesToLabel(t.start)} – ${minutesToLabel(t.start + t.duration)}`;
+      left.appendChild(timeEl);
+    }
+    block.appendChild(left);
+
+    const actions = document.createElement("div");
+    actions.className = "task-actions";
+    const checkBtn = document.createElement("button");
+    checkBtn.className = "icon-btn";
+    checkBtn.innerHTML = t.done ? '<span style="color:#4A7A5C;font-size:13px;">&#10003;</span>' : '<span style="color:#B4B0A0;font-size:13px;">&#10003;</span>';
+    checkBtn.onclick = () => updateTask(t.id, { done: !t.done });
+    const delBtn = document.createElement("button");
+    delBtn.className = "icon-btn";
+    delBtn.innerHTML = '<span style="color:#B4B0A0;font-size:13px;">&#128465;</span>';
+    delBtn.onclick = () => deleteTask(t.id);
+    actions.appendChild(checkBtn);
+    actions.appendChild(delBtn);
+    block.appendChild(actions);
+
+    track.appendChild(block);
+  });
+}
+
+function openAddModal() {
+  const root = document.getElementById("modalRoot");
+  root.innerHTML = `
+    <div class="modal-overlay" id="overlay">
+      <div class="modal-box">
+        <div class="modal-head"><h2>Add an event</h2><button class="icon-btn" id="closeModal">&#10005;</button></div>
+        <div class="field"><label>Title</label><input class="input" id="f-title" placeholder="Team standup" autofocus></div>
+        <div class="field-row">
+          <div class="field"><label>Start time</label><input class="input" id="f-start" placeholder="9:30am"></div>
+          <div class="field"><label>Duration</label><input class="input" id="f-duration" placeholder="45m or 1h" value="30m"></div>
+        </div>
+        <div class="field"><label>Category</label>
+          <select class="input" id="f-category">
+            ${Object.entries(CATEGORIES).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join("")}
+          </select>
+        </div>
+        <div id="f-error"></div>
+        <div class="modal-btns">
+          <button class="btn-primary" id="saveEvent">Save event</button>
+          <button class="btn-secondary" id="cancelEvent">Cancel</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById("overlay").onclick = (e) => { if (e.target.id === "overlay") closeModal(); };
+  document.getElementById("closeModal").onclick = closeModal;
+  document.getElementById("cancelEvent").onclick = closeModal;
+  document.getElementById("saveEvent").onclick = () => {
+    const title = document.getElementById("f-title").value.trim();
+    const start = parseTimeInput(document.getElementById("f-start").value);
+    const duration = parseDurationInput(document.getElementById("f-duration").value);
+    const category = document.getElementById("f-category").value;
+    const errEl = document.getElementById("f-error");
+    if (!title) { errEl.innerHTML = '<div class="error-text">Give this event a title.</div>'; return; }
+    if (start === null) { errEl.innerHTML = '<div class="error-text">Enter a start time like 9:30am.</div>'; return; }
+    if (!duration) { errEl.innerHTML = '<div class="error-text">Enter a duration like 45m or 1h.</div>'; return; }
+    addTask({ title, start, duration, category });
+    closeModal();
+  };
+}
+
+function openAutoPlanModal() {
+  const root = document.getElementById("modalRoot");
+  root.innerHTML = `
+    <div class="modal-overlay" id="overlay">
+      <div class="modal-box">
+        <div class="modal-head"><h2>Build my plan for the day</h2><button class="icon-btn" id="closeModal">&#10005;</button></div>
+        <p class="helper-text">List what you need to get done today, one per line. Add a duration after a dash — it defaults to 30 minutes. These get slotted into your free time, around anything already scheduled.</p>
+        <textarea class="input" id="f-items" rows="6" placeholder="Deep work on report - 2h
+Reply to emails - 20m
+Gym - 45m
+Call mom - 15m"></textarea>
+        <div id="f-error"></div>
+        <div class="modal-btns">
+          <button class="btn-primary" id="buildPlan">&#10022; Build plan</button>
+          <button class="btn-secondary" id="cancelPlan">Cancel</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById("overlay").onclick = (e) => { if (e.target.id === "overlay") closeModal(); };
+  document.getElementById("closeModal").onclick = closeModal;
+  document.getElementById("cancelPlan").onclick = closeModal;
+  document.getElementById("buildPlan").onclick = () => {
+    const raw = document.getElementById("f-items").value;
+    const lines = raw.split("\n").map(l => l.trim()).filter(Boolean);
+    const errEl = document.getElementById("f-error");
+    if (lines.length === 0) { errEl.innerHTML = '<div class="error-text">List at least one task, one per line.</div>'; return; }
+    const items = lines.map(line => {
+      const m = line.match(/^(.+?)\s*[-–—]\s*(\d+(?:\.\d+)?\s*(?:h|hr|hours?|m|min|minutes?)?)\s*$/i);
+      if (m) { const dur = parseDurationInput(m[2]); return { title: m[1].trim(), duration: dur || 30 }; }
+      return { title: line, duration: 30 };
+    });
+    autoSchedule(items);
+    closeModal();
+  };
+}
+
+function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
+
+document.getElementById("prevDay").onclick = () => shiftDay(-1);
+document.getElementById("nextDay").onclick = () => shiftDay(1);
+document.getElementById("todayBtn").onclick = () => { currentDate = new Date(); loadTasks(); render(); };
+document.getElementById("openAdd").onclick = openAddModal;
+document.getElementById("openAutoPlan").onclick = openAutoPlanModal;
+
+setInterval(render, 60000);
+loadTasks();
+render();
+</script>
+</body>
+</html>
